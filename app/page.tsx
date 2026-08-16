@@ -52,17 +52,16 @@ export default function Home() {
         <div className="grid w-full gap-14 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div className="max-w-4xl">
             <p className="mb-4 text-sm uppercase tracking-[0.24em] text-[#6e2c2c]">
-              Content Creation & Digital Presence
+              Local SEO & Digital Growth
             </p>
 
             <h1 className="max-w-5xl text-5xl font-semibold leading-[0.98] tracking-[-0.04em] md:text-7xl">
-              We help businesses create better content and build a stronger online presence.
+              We help local businesses grow through websites and search visibility.
             </h1>
 
             <p className="mt-8 max-w-2xl text-base leading-8 text-[#4b4b52] md:text-xl">
-              Cendrel helps businesses improve content creation, websites, business
-              presence, and brand presentation with a premium and
-              structured approach.
+              Cendrel helps local businesses establish a premium digital presence through 
+              custom website development and expert Google Business Profile management.
             </p>
 
             <div className="mt-10 flex flex-col gap-4 sm:flex-row">
@@ -103,31 +102,31 @@ export default function Home() {
                 <div className="mt-6 space-y-4">
                   <div className="rounded-2xl bg-white p-4">
                     <p className="text-xs uppercase tracking-[0.16em] text-[#6e2c2c]">
-                      Content Creation
+                      Web Development
                     </p>
                     <p className="mt-2 text-sm leading-6 text-[#4b4b52]">
-                      Branded content support designed to help businesses show up
-                      consistently and professionally online.
+                      High-performance, credible websites that turn local visitors 
+                      into customers.
                     </p>
                   </div>
 
                   <div className="rounded-2xl bg-white p-4">
                     <p className="text-xs uppercase tracking-[0.16em] text-[#6e2c2c]">
-                      Website Presence
+                      Google Business
                     </p>
                     <p className="mt-2 text-sm leading-6 text-[#4b4b52]">
-                      Clean, credible websites that make your business look sharper
-                      and easier to trust.
+                      Expert profile management to increase your visibility, 
+                      trust, and local search rankings.
                     </p>
                   </div>
 
                   <div className="rounded-2xl bg-[#222225] p-4 text-white">
                     <p className="text-xs uppercase tracking-[0.16em] text-[#cfc6b8]">
-                      Online Business
+                      Local SEO
                     </p>
                     <p className="mt-2 text-sm leading-6 text-[#e4e4e7]">
-                      Better online presence, stronger visibility, and a more
-                      complete business profile.
+                      Strategic optimization to ensure your business is found 
+                      first by customers in your area.
                     </p>
                   </div>
                 </div>
@@ -151,26 +150,26 @@ export default function Home() {
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             <div className="rounded-3xl border border-[#d8d1c6] bg-white p-7 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <h3 className="text-lg font-semibold">Content Creation</h3>
+              <h3 className="text-lg font-semibold">Web Development</h3>
               <p className="mt-3 text-sm leading-6 text-[#55555c]">
-                Content support that helps businesses show up online with clearer,
-                stronger, and more consistent brand content.
+                Custom, professional websites built to strengthen trust, improve 
+                brand presentation, and drive local engagement.
               </p>
             </div>
 
             <div className="rounded-3xl border border-[#d8d1c6] bg-white p-7 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <h3 className="text-lg font-semibold">Website Presence</h3>
+              <h3 className="text-lg font-semibold">Google Business Management</h3>
               <p className="mt-3 text-sm leading-6 text-[#55555c]">
-                Clean, credible websites built to strengthen trust, presentation,
-                and first impressions.
+                Complete profile management that keeps your information accurate 
+                and optimizes your presence for local search.
               </p>
             </div>
 
             <div className="rounded-3xl border border-[#d8d1c6] bg-white p-7 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
-              <h3 className="text-lg font-semibold">Online Business Optimization</h3>
+              <h3 className="text-lg font-semibold">Local SEO Optimization</h3>
               <p className="mt-3 text-sm leading-6 text-[#55555c]">
-                Better profile setup, stronger online presence, and clearer business
-                information so customers can find and trust you more easily.
+                Data-driven strategies to improve your visibility in local search 
+                results, ensuring more customers find and call you.
               </p>
             </div>
           </div>
@@ -187,16 +186,16 @@ export default function Home() {
               About
             </p>
             <h2 className="mt-4 text-2xl font-semibold md:text-3xl">
-              A sharper approach to content and online presence.
+              Helping local businesses grow online.
             </h2>
           </div>
 
           <div>
             <p className="text-base leading-7 text-[#4b4b52]">
-              Cendrel is built for businesses that want stronger content and a
-              sharper digital presence. We focus on content creation, websites,
-              and Online Business optimization so your business looks more
-              professional, more credible, and easier to find online.
+              Cendrel is built for local businesses that want to dominate their area 
+              online. We focus on high-quality web development, Google Business Profile 
+              optimization, and Local SEO to ensure your business looks professional, 
+              stays credible, and is easily discovered by your community.
             </p>
           </div>
         </div>
@@ -211,11 +210,11 @@ export default function Home() {
             Contact
           </p>
           <h2 className="mt-4 text-3xl font-semibold md:text-4xl">
-            Ready to improve your content and online presence?
+            Ready to grow your local presence?
           </h2>
           <p className="mt-4 max-w-2xl text-base leading-7 text-[#d6d6db]">
-            Reach out to discuss content creation, websites, or Online Business
-            optimization for your business.
+            Reach out to discuss website development, Google Business management, 
+            or local SEO strategies tailored to your business goals.
           </p>
 
           <div className="mt-8">
