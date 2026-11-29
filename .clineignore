@@ -1,0 +1,47 @@
+# Cendrel Website — Cline Agent Exclusion Rules
+
+# Brand assets — do not modify approved logos
+public/brand/logo-dark*
+public/brand/logo-light*
+public/brand/logo-mono*
+public/brand/mark-dark*
+public/brand/mark-light*
+public/brand/mark-mono*
+public/brand/logo-tagline*
+
+# Environment files
+.env
+.env.local
+.env.production.local
+
+# Build artifacts
+.next/
+node_modules/
+out/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# AI agent history
+.cline/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDE (already in .gitignore, but explicit here)
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# Coverage
+coverage/
+*.lcov
+
+# Temporary
+*.tmp
+*.temp
+*.bak
