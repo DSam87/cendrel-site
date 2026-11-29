@@ -1,35 +1,68 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import type { ReactNode } from "react";
+import { Inter } from "next/font/google";
+import { Header } from "@/components/Header";
+import { Footer } from "@/components/Footer";
+import { site } from "@/lib/site";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const inter = Inter({
   subsets: ["latin"],
+  display: "swap",
+  variable: "--font-inter",
 });
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
 
 export const metadata: Metadata = {
-  title: "Cendrel",
-  description:
-    "Strategic content operations for brands that want to look sharper and grow smarter.",
+  metadataBase: new URL(site.url),
+  title: {
+    default: "Cendrel — Get found. Build trust. Grow your business.",
+    template: "%s | Cendrel",
+  },
+  description: site.description,
+  keywords: [
+    "digital growth agency",
+    "web development",
+    "Google Business Profile management",
+    "local SEO",
+    "small business websites",
+    "local SEO services",
+  ],
+  openGraph: {
+    type: "website",
+    siteName: site.name,
+    title: "Cendrel — Get found. Build trust. Grow your business.",
+    description: site.description,
+    url: site.url,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Cendrel — Get found. Build trust. Grow your business.",
+    description: site.description,
+  },
+  alternates: {
+    canonical: "/",
+  },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  themeColor: "#111722",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html
-      lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
-    >
-      <body className="min-h-full flex flex-col">{children}</body>
+    <html lang="en" className={inter.variable}>
+      <body>
+        <a href="#main-content" className="skip-link">
+          Skip to content
+        </a>
+        <Header />
+        <main id="main-content" className="relative">
+          {children}
+        </main>
+        <Footer />
+      </body>
     </html>
   );
 }

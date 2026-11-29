@@ -1,0 +1,172 @@
+"use client";
+
+import { useState } from "react";
+import { site } from "@/lib/site";
+import { ArrowRight, Check, Mail } from "./icons";
+
+const servicesList = [
+  "Web Development",
+  "Google Business Profile Management",
+  "Local SEO",
+  "Something else",
+];
+
+type FormState = {
+  firstName: string;
+  businessName: string;
+  email: string;
+  service: string;
+  message: string;
+};
+
+const initial: FormState = {
+  firstName: "",
+  businessName: "",
+  email: "",
+  service: "",
+  message: "",
+};
+
+export function ContactForm() {
+  const [form, setForm] = useState<FormState>(initial);
+  const [sent, setSent] = useState(false);
+
+  const update = (key: keyof FormState) => (
+    event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => setForm((current) => ({ ...current, [key]: event.target.value }));
+
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const subject = encodeURIComponent(`Consultation request — ${form.businessName || form.firstName}`);
+    const body = encodeURIComponent(
+      [
+        `Name: ${form.firstName}`,
+        `Business: ${form.businessName}`,
+        `Email: ${form.email}`,
+        `Service: ${form.service}`,
+        "",
+        form.message,
+        "",
+        "— Sent from cendrel.co contact form",
+      ].join("\n")
+    );
+    window.location.href = `mailto:${site.email}?subject=${subject}&body=${body}`;
+    setSent(true);
+  };
+
+  if (sent) {
+    return (
+      <div className="glass flex flex-col items-center justify-center rounded-[1.75rem] px-8 py-16 text-center">
+        <span className="flex h-14 w-14 items-center justify-center rounded-full bg-off-white/10 ring-1 ring-silver/25">
+          <Check className="h-6 w-6 text-off-white" />
+        </span>
+        <h3 className="heading-display mt-6 text-2xl text-white md:text-3xl">Almost there.</h3>
+        <p className="mt-3 max-w-sm text-silver-soft leading-relaxed">
+          Your email client should open with the message pre-filled. If it didn't, write to us directly at{" "}
+          <a href={`mailto:${site.email}`} className="text-white underline underline-offset-4">
+            {site.email}
+          </a>
+          .
+        </p>
+        <button type="button" onClick={() => setSent(false)} className="link-underline mt-6 text-sm font-semibold text-off-white">
+          Send another message
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="glass rounded-[1.75rem] p-6 md:p-9">
+      <div className="grid gap-5 sm:grid-cols-2">
+        <div>
+          <label htmlFor="firstName" className="mb-2 block text-sm font-semibold text-off-white">
+            First name <span aria-hidden="true" className="text-silver">*</span>
+          </label>
+          <input
+            id="firstName"
+            name="firstName"
+            type="text"
+            required
+            autoComplete="given-name"
+            placeholder="Alex"
+            className="field"
+            value={form.firstName}
+            onChange={update("firstName")}
+          />
+        </div>
+        <div>
+          <label htmlFor="businessName" className="mb-2 block text-sm font-semibold text-off-white">
+            Business name <span aria-hidden="true" className="text-silver">*</span>
+          </label>
+          <input
+            id="businessName"
+            name="businessName"
+            type="text"
+            required
+            autoComplete="organization"
+            placeholder="Maple Street Café"
+            className="field"
+            value={form.businessName}
+            onChange={update("businessName")}
+          />
+        </div>
+        <div>
+          <label htmlFor="email" className="mb-2 block text-sm font-semibold text-off-white">
+            Email <span aria-hidden="true" className="text-silver">*</span>
+          </label>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            required
+            autoComplete="email"
+            placeholder="you@business.com"
+            className="field"
+            value={form.email}
+            onChange={update("email")}
+          />
+        </div>
+        <div>
+          <label htmlFor="service" className="mb-2 block text-sm font-semibold text-off-white">
+            I'm interested in
+          </label>
+          <select
+            id="service"
+            name="service"
+            className="field"
+            value={form.service}
+            onChange={update("service")}
+          >
+            <option value="">Select a service…</option>
+            {servicesList.map((service) => (
+              <option key={service} value={service}>{service}</option>
+            ))}
+          </select>
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="message" className="mb-2 block text-sm font-semibold text-off-white">
+            What are you looking to achieve?
+          </label>
+          <textarea
+            id="message"
+            name="message"
+            rows={5}
+            placeholder="Tell us a little about your business and what you want your presence to do for you…"
+            className="field resize-y"
+            value={form.message}
+            onChange={update("message")}
+          />
+        </div>
+      </div>
+
+      <button type="submit" className="btn btn-primary mt-7 w-full justify-center sm:w-auto">
+        <Mail className="h-4.5 w-4.5" />
+        Send consultation request
+        <ArrowRight className="h-4.5 w-4.5" />
+      </button>
+      <p className="mt-4 text-xs leading-relaxed text-silver/70">
+        No spam, no obligation. Sending opens your email client with the message ready to send.
+      </p>
+    </form>
+  );
+}
