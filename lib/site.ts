@@ -4,7 +4,7 @@ export const site = {
   description:
     "Cendrel is a digital growth agency for small and local businesses. We design fast websites, manage Google Business Profiles, and build local search presence — so customers find you first.",
   url: "https://cendrel.co",
-  email: "hello@cendrel.co",
+  email: "sam@getcendrel.com",
 };
 
 export const navLinks = [
