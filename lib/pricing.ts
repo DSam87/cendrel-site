@@ -11,7 +11,8 @@ export type PricingPackage = {
 export const pricingPackages: PricingPackage[] = [
   {
     name: "Business Website",
-    description: "One-time project",
+    description:
+      "A professional website built from scratch — designed for local businesses that need to be found, trusted, and chosen.",
     price: "$750",
     billingFrequency: "one-time",
     features: [
@@ -22,12 +23,13 @@ export const pricingPackages: PricingPackage[] = [
       "Basic on-page SEO",
       "Deployment and launch",
     ],
-    ctaLabel: "Get started",
+    ctaLabel: "Get Your Website",
     ctaHref: "/contact",
   },
   {
     name: "Website Maintenance",
-    description: "Ongoing care",
+    description:
+      "Keep your site secure, fast, and up to date with reliable hosting, updates, and technical support.",
     price: "$149",
     billingFrequency: "/month",
     features: [
@@ -38,7 +40,7 @@ export const pricingPackages: PricingPackage[] = [
       "Routine maintenance",
       "Technical support",
     ],
-    ctaLabel: "Get started",
+    ctaLabel: "Get Website Care",
     ctaHref: "/contact",
   },
 ];
