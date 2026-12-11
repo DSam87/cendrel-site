@@ -65,7 +65,7 @@ export default function ContactPage() {
                 >
                   {site.email}
                 </a>
-                <p className="mt-3 text-sm text-silver-soft">Prefer email? It's the fastest way to reach us.</p>
+                <p className="mt-3 text-sm text-silver-soft">Prefer email? It&apos;s the fastest way to reach us.</p>
               </div>
             </div>
           </Reveal>

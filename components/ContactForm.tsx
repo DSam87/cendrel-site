@@ -30,6 +30,8 @@ const initial: FormState = {
 export function ContactForm() {
   const [form, setForm] = useState<FormState>(initial);
   const [sent, setSent] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const hasError = error !== null;
 
   const update = (key: keyof FormState) => (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -37,12 +39,32 @@ export function ContactForm() {
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const subject = encodeURIComponent(`Consultation request — ${form.businessName || form.firstName}`);
+    const target = event.currentTarget;
+
+    // Enforce browser-native constraints (required fields + email format).
+    if (!target.checkValidity()) {
+      setError("Please complete the required fields and enter a valid email address.");
+      return;
+    }
+
+    // Native `required` accepts whitespace, so trim and reject empty values.
+    const firstName = form.firstName.trim();
+    const businessName = form.businessName.trim();
+    const email = form.email.trim();
+
+    if (!firstName || !businessName || !email) {
+      setError("Please complete the required fields and enter a valid email address.");
+      return;
+    }
+
+    setError(null);
+
+    const subject = encodeURIComponent(`Consultation request — ${businessName || firstName}`);
     const body = encodeURIComponent(
       [
-        `Name: ${form.firstName}`,
-        `Business: ${form.businessName}`,
-        `Email: ${form.email}`,
+        `Name: ${firstName}`,
+        `Business: ${businessName}`,
+        `Email: ${email}`,
         `Service: ${form.service}`,
         "",
         form.message,
@@ -62,7 +84,7 @@ export function ContactForm() {
         </span>
         <h3 className="heading-display mt-6 text-2xl text-white md:text-3xl">Almost there.</h3>
         <p className="mt-3 max-w-sm text-silver-soft leading-relaxed">
-          Your email client should open with the message pre-filled. If it didn't, write to us directly at{" "}
+          Your email client should open with the message pre-filled. If it didn&apos;t, write to us directly at{" "}
           <a href={`mailto:${site.email}`} className="text-white underline underline-offset-4">
             {site.email}
           </a>
@@ -87,6 +109,8 @@ export function ContactForm() {
             name="firstName"
             type="text"
             required
+            aria-invalid={hasError}
+            aria-describedby={hasError ? "form-error" : undefined}
             autoComplete="given-name"
             placeholder="Alex"
             className="field"
@@ -103,6 +127,8 @@ export function ContactForm() {
             name="businessName"
             type="text"
             required
+            aria-invalid={hasError}
+            aria-describedby={hasError ? "form-error" : undefined}
             autoComplete="organization"
             placeholder="Maple Street Café"
             className="field"
@@ -119,6 +145,8 @@ export function ContactForm() {
             name="email"
             type="email"
             required
+            aria-invalid={hasError}
+            aria-describedby={hasError ? "form-error" : undefined}
             autoComplete="email"
             placeholder="you@business.com"
             className="field"
@@ -128,7 +156,7 @@ export function ContactForm() {
         </div>
         <div>
           <label htmlFor="service" className="mb-2 block text-sm font-semibold text-off-white">
-            I'm interested in
+            I&apos;interested in
           </label>
           <select
             id="service"
@@ -158,6 +186,16 @@ export function ContactForm() {
           />
         </div>
       </div>
+
+      {error && (
+        <p
+          id="form-error"
+          role="alert"
+          className="mt-4 text-sm font-medium text-red-400"
+        >
+          {error}
+        </p>
+      )}
 
       <button type="submit" className="btn btn-primary mt-7 w-full justify-center sm:w-auto">
         <Mail className="h-4.5 w-4.5" />
