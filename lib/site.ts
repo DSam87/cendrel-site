@@ -1,4 +1,19 @@
-export const site = {
+export interface SiteData {
+  name: string;
+  tagline: string;
+  description: string;
+  url: string;
+  email: string;
+  phone?: string;
+  social?: {
+    facebook?: string;
+    instagram?: string;
+    twitter?: string;
+    linkedin?: string;
+  };
+}
+
+export const site: SiteData = {
   name: "Cendrel",
   tagline: "Get found. Build trust. Grow your business.",
   description:
