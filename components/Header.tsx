@@ -44,7 +44,7 @@ export function Header() {
       <div className="shell flex h-18 items-center justify-between py-4">
         <Logo className="h-8 md:h-9" />
 
-        <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex">
+        <nav aria-label="Primary" className="hidden items-center gap-8 lg:flex">
           {navLinks.map((link) => (
             <Link
               key={link.href}

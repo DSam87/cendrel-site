@@ -41,7 +41,7 @@ export function PricingCard({ pkg, highlighted = false }: PricingCardProps) {
         ))}
       </ul>
 
-      <div className="mt-auto flex">
+      <div className="mt-auto pt-8 flex">
         <Link
           href={pkg.ctaHref}
           className={`btn ${
