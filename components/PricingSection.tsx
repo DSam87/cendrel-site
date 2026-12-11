@@ -1,5 +1,6 @@
 import { pricingPackages } from "@/lib/pricing";
 import { PricingCard } from "./PricingCard";
+import { Reveal } from "./Reveal";
 
 export function PricingSection() {
   return (
@@ -25,7 +26,9 @@ export function PricingSection() {
         <div className="mt-14 grid gap-6 md:grid-cols-2">
           {pricingPackages.map((pkg, i) => (
             <div key={pkg.name} className="flex min-h-[28rem]">
-              <PricingCard pkg={pkg} highlighted={i === 0} />
+              <Reveal delay={100}> 
+                <PricingCard pkg={pkg} highlighted={i === 0} />
+              </Reveal>
             </div>
           ))}
         </div>

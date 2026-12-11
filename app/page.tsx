@@ -38,7 +38,9 @@ export default function Home() {
         </Marquee>
 
       {/* Pricing */}
-      <PricingSection />
+      <Reveal>
+        <PricingSection />
+      </Reveal>
 
 
       </div>
