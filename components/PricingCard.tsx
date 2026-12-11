@@ -10,7 +10,7 @@ type PricingCardProps = {
 export function PricingCard({ pkg, highlighted = false }: PricingCardProps) {
   return (
     <div
-      className={`flex flex-col rounded-2xl p-7 md:p-8 ${
+      className={`flex w-full flex-col rounded-2xl p-7 md:p-8 ${
         highlighted
           ? "ring-2 ring-silver/40"
           : "ring-1 ring-silver/15"

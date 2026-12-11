@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Hero } from "@/components/Hero";
+import { PricingSection } from "@/components/PricingSection";
 import { Reveal } from "@/components/Reveal";
 import { Marquee } from "@/components/Marquee";
 import { CtaBand } from "@/components/CtaBand";
@@ -22,7 +23,7 @@ export default function Home() {
     <>
       <Hero />
 
-      {/* Trust marquee */}
+            {/* Trust marquee */}
       <div className="border-y border-silver/10 bg-midnight-deep/50 py-2">
         <Marquee>
           {services.map((service) => (
@@ -35,6 +36,11 @@ export default function Home() {
             </span>
           ))}
         </Marquee>
+
+      {/* Pricing */}
+      <PricingSection />
+
+
       </div>
 
       {/* Services */}
