@@ -24,7 +24,7 @@ export const pricingPackages: PricingPackage[] = [
       "Deployment and launch",
     ],
     ctaLabel: "Get Your Website",
-    ctaHref: "/contact",
+    ctaHref: "/contact?service=website",
   },
   {
     name: "Website Maintenance",
@@ -41,6 +41,6 @@ export const pricingPackages: PricingPackage[] = [
       "Technical support",
     ],
     ctaLabel: "Get Website Care",
-    ctaHref: "/contact",
+    ctaHref: "/contact?service=maintenance",
   },
 ];

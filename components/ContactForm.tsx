@@ -1,15 +1,25 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { site } from "@/lib/site";
 import { ArrowRight, Check, Mail } from "./icons";
 
 const servicesList = [
   "Web Development",
+  "Website Maintenance",
   "Google Business Profile Management",
   "Local SEO",
   "Something else",
 ];
+
+// Maps the `service` query parameter emitted by the pricing CTAs to the
+// corresponding contact-form service option. Unsupported values fall back to
+// the default (empty) selection.
+const SERVICE_BY_PARAM: Record<string, string> = {
+  website: "Web Development",
+  maintenance: "Website Maintenance",
+};
 
 type FormState = {
   firstName: string;
@@ -28,36 +38,91 @@ const initial: FormState = {
 };
 
 export function ContactForm() {
+  // `useSearchParams()` returns a Promise when the app is statically exported,
+  // which requires a Suspense boundary. The fallback renders the form at its
+  // initial state (no service selected) until the params resolve.
+  return (
+    <Suspense
+      fallback={
+        <ContactFormBody service="" onServiceChange={() => {}} />
+      }
+    >
+      <ContactFormService />
+    </Suspense>
+  );
+}
+
+function ContactFormService() {
+  // `useSearchParams()` returns a Promise when the app is statically exported,
+  // which is why `ContactForm` wraps this in a Suspense boundary. In production
+  // it resolves synchronously, so the initializer below seeds the correct
+  // service from the URL on mount.
+  const searchParams = useSearchParams();
+  // `getAll` returns every `service` param. A single supported value maps to
+  // the matching option; missing, unsupported, or duplicated params leave the
+  // selection empty.
+  const serviceParams = searchParams?.getAll("service") ?? [];
+  const raw = serviceParams.length === 1 ? serviceParams[0] : "";
+  const urlService =
+    raw && Object.hasOwn(SERVICE_BY_PARAM, raw) ? SERVICE_BY_PARAM[raw] : "";
+
+  // Own the service selection so it can be seeded from the URL and then edited
+  // by the user without either resetting the other.
+  const [service, setService] = useState(() => urlService);
+  return <ContactFormBody service={service} onServiceChange={setService} />;
+}
+
+function ContactFormBody({
+  service,
+  onServiceChange,
+}: {
+  service: string;
+  onServiceChange: (service: string) => void;
+}) {
   const [form, setForm] = useState<FormState>(initial);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const hasError = error !== null;
+  // Track which fields are invalid so `aria-invalid` and the error region are
+  // associated per-field rather than applied to every field at once.
+  const [fieldErrors, setFieldErrors] = useState<Record<string, boolean>>({});
 
   const update = (key: keyof FormState) => (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
-  ) => setForm((current) => ({ ...current, [key]: event.target.value }));
+  ) => {
+    setForm((current) => ({ ...current, [key]: event.target.value }));
+    // Clear this field's validation error as soon as the user edits it.
+    setFieldErrors((prev) => {
+      if (!(key in prev)) return prev;
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
+  };
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const target = event.currentTarget;
 
-    // Enforce browser-native constraints (required fields + email format).
-    if (!target.checkValidity()) {
-      setError("Please complete the required fields and enter a valid email address.");
-      return;
-    }
-
-    // Native `required` accepts whitespace, so trim and reject empty values.
+    // Per-field validation: required fields (non-empty after trim) + email format.
     const firstName = form.firstName.trim();
     const businessName = form.businessName.trim();
     const email = form.email.trim();
+    const emailInput = target.namedItem("email") as HTMLInputElement | null;
+    const emailValid = email !== "" && emailInput?.validity.valid === true;
 
-    if (!firstName || !businessName || !email) {
+    const invalid: Record<string, boolean> = {};
+    if (!firstName) invalid.firstName = true;
+    if (!businessName) invalid.businessName = true;
+    if (!emailValid) invalid.email = true;
+
+    if (Object.keys(invalid).length > 0) {
       setError("Please complete the required fields and enter a valid email address.");
+      setFieldErrors(invalid);
       return;
     }
 
     setError(null);
+    setFieldErrors({});
 
     const subject = encodeURIComponent(`Consultation request — ${businessName || firstName}`);
     const body = encodeURIComponent(
@@ -69,12 +134,14 @@ export function ContactForm() {
         "",
         form.message,
         "",
-        "— Sent from cendrel.co contact form",
+        "— Sent from getcendrel.com contact form",
       ].join("\n")
     );
     window.location.href = `mailto:${site.email}?subject=${subject}&body=${body}`;
     setSent(true);
   };
+
+  const fieldInvalid = (key: keyof FormState) => fieldErrors[key] === true;
 
   if (sent) {
     return (
@@ -109,8 +176,8 @@ export function ContactForm() {
             name="firstName"
             type="text"
             required
-            aria-invalid={hasError}
-            aria-describedby={hasError ? "form-error" : undefined}
+            aria-invalid={fieldInvalid("firstName")}
+            aria-describedby={fieldInvalid("firstName") ? "form-error" : undefined}
             autoComplete="given-name"
             placeholder="Alex"
             className="field"
@@ -127,8 +194,8 @@ export function ContactForm() {
             name="businessName"
             type="text"
             required
-            aria-invalid={hasError}
-            aria-describedby={hasError ? "form-error" : undefined}
+            aria-invalid={fieldInvalid("businessName")}
+            aria-describedby={fieldInvalid("businessName") ? "form-error" : undefined}
             autoComplete="organization"
             placeholder="Maple Street Café"
             className="field"
@@ -145,8 +212,8 @@ export function ContactForm() {
             name="email"
             type="email"
             required
-            aria-invalid={hasError}
-            aria-describedby={hasError ? "form-error" : undefined}
+            aria-invalid={fieldInvalid("email")}
+            aria-describedby={fieldInvalid("email") ? "form-error" : undefined}
             autoComplete="email"
             placeholder="you@business.com"
             className="field"
@@ -162,8 +229,8 @@ export function ContactForm() {
             id="service"
             name="service"
             className="field"
-            value={form.service}
-            onChange={update("service")}
+            value={service}
+            onChange={(event) => onServiceChange(event.target.value)}
           >
             <option value="">Select a service…</option>
             {servicesList.map((service) => (
