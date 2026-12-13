@@ -3,15 +3,9 @@
 import { Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { site } from "@/lib/site";
+import { CONTACT_SERVICE_OPTIONS, validateContact } from "@/lib/contact";
+import type { ContactPayload } from "@/lib/contact";
 import { ArrowRight, Check, Mail } from "./icons";
-
-const servicesList = [
-  "Web Development",
-  "Website Maintenance",
-  "Google Business Profile Management",
-  "Local SEO",
-  "Something else",
-];
 
 // Maps the `service` query parameter emitted by the pricing CTAs to the
 // corresponding contact-form service option. Unsupported values fall back to
@@ -80,7 +74,7 @@ function ContactFormBody({
   onServiceChange: (service: string) => void;
 }) {
   const [form, setForm] = useState<FormState>(initial);
-  const [sent, setSent] = useState(false);
+  const [status, setStatus] = useState<"idle" | "loading" | "success">("idle");
   const [error, setError] = useState<string | null>(null);
   // Track which fields are invalid so `aria-invalid` and the error region are
   // associated per-field rather than applied to every field at once.
@@ -101,63 +95,78 @@ function ContactFormBody({
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const target = event.currentTarget;
 
-    // Per-field validation: required fields (non-empty after trim) + email format.
-    const firstName = form.firstName.trim();
-    const businessName = form.businessName.trim();
-    const email = form.email.trim();
-    const emailInput = target.namedItem("email") as HTMLInputElement | null;
-    const emailValid = email !== "" && emailInput?.validity.valid === true;
+    // Guard against a second submission while a request is already in flight.
+    if (status === "loading") return;
 
-    const invalid: Record<string, boolean> = {};
-    if (!firstName) invalid.firstName = true;
-    if (!businessName) invalid.businessName = true;
-    if (!emailValid) invalid.email = true;
+    const payload: ContactPayload = {
+      firstName: form.firstName.trim(),
+      businessName: form.businessName.trim(),
+      email: form.email.trim(),
+      service: form.service.trim(),
+      message: form.message.trim(),
+    };
 
-    if (Object.keys(invalid).length > 0) {
-      setError("Please complete the required fields and enter a valid email address.");
-      setFieldErrors(invalid);
+    // Validate against the shared contract so the client and /api/contact
+    // cannot diverge. Errors are surfaced per-field via `fieldErrors`.
+    const validation = validateContact(payload);
+    if (!validation.ok) {
+      setFieldErrors(Object.fromEntries(validation.errors.map((e) => [e.field, true])));
+      setError(validation.errors.map((e) => e.message).join(" "));
       return;
     }
 
+    setStatus("loading");
     setError(null);
     setFieldErrors({});
 
-    const subject = encodeURIComponent(`Consultation request — ${businessName || firstName}`);
-    const body = encodeURIComponent(
-      [
-        `Name: ${firstName}`,
-        `Business: ${businessName}`,
-        `Email: ${email}`,
-        `Service: ${form.service}`,
-        "",
-        form.message,
-        "",
-        "— Sent from getcendrel.com contact form",
-      ].join("\n")
-    );
-    window.location.href = `mailto:${site.email}?subject=${subject}&body=${body}`;
-    setSent(true);
+    fetch("/api/contact", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(validation.data),
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null);
+        if (response.ok) {
+          setStatus("success");
+          setForm(initial);
+          return;
+        }
+        // Backend validation (400), provider (502) or config (500) failures.
+        const message =
+          (data && typeof data.error === "string" && data.error) ||
+          "Something went wrong. Please try again in a moment.";
+        setError(message);
+        setStatus("idle");
+      })
+      .catch(() => {
+        setError("Unable to reach our servers. Please check your connection and try again.");
+        setStatus("idle");
+      });
   };
 
   const fieldInvalid = (key: keyof FormState) => fieldErrors[key] === true;
 
-  if (sent) {
+  if (status === "success") {
     return (
       <div className="glass flex flex-col items-center justify-center rounded-[1.75rem] px-8 py-16 text-center">
         <span className="flex h-14 w-14 items-center justify-center rounded-full bg-off-white/10 ring-1 ring-silver/25">
           <Check className="h-6 w-6 text-off-white" />
         </span>
-        <h3 className="heading-display mt-6 text-2xl text-white md:text-3xl">Almost there.</h3>
+        <h3 className="heading-display mt-6 text-2xl text-white md:text-3xl">Message sent.</h3>
         <p className="mt-3 max-w-sm text-silver-soft leading-relaxed">
-          Your email client should open with the message pre-filled. If it didn&apos;t, write to us directly at{" "}
+          Thanks — your consultation request has been sent. We&apos;ll be in touch within one business day. If you
+          prefer email, write to us directly at{" "}
           <a href={`mailto:${site.email}`} className="text-white underline underline-offset-4">
             {site.email}
           </a>
           .
         </p>
-        <button type="button" onClick={() => setSent(false)} className="link-underline mt-6 text-sm font-semibold text-off-white">
+        <button
+          type="button"
+          onClick={() => setStatus("idle")}
+          className="link-underline mt-6 text-sm font-semibold text-off-white"
+        >
           Send another message
         </button>
       </div>
@@ -233,7 +242,7 @@ function ContactFormBody({
             onChange={(event) => onServiceChange(event.target.value)}
           >
             <option value="">Select a service…</option>
-            {servicesList.map((service) => (
+            {CONTACT_SERVICE_OPTIONS.map((service) => (
               <option key={service} value={service}>{service}</option>
             ))}
           </select>
@@ -264,13 +273,17 @@ function ContactFormBody({
         </p>
       )}
 
-      <button type="submit" className="btn btn-primary mt-7 w-full justify-center sm:w-auto">
+      <button
+        type="submit"
+        disabled={status === "loading"}
+        className="btn btn-primary mt-7 w-full justify-center sm:w-auto disabled:opacity-60"
+      >
         <Mail className="h-4.5 w-4.5" />
-        Send consultation request
+        {status === "loading" ? "Sending..." : "Send consultation request"}
         <ArrowRight className="h-4.5 w-4.5" />
       </button>
       <p className="mt-4 text-xs leading-relaxed text-silver/70">
-        No spam, no obligation. Sending opens your email client with the message ready to send.
+        No spam, no obligation. Your request goes straight to our team and we&apos;ll reply within one business day.
       </p>
     </form>
   );
