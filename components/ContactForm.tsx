@@ -19,7 +19,7 @@ type FormState = {
   firstName: string;
   businessName: string;
   email: string;
-  service: string;
+  phone: string;
   message: string;
 };
 
@@ -27,7 +27,7 @@ const initial: FormState = {
   firstName: "",
   businessName: "",
   email: "",
-  service: "",
+  phone: "",
   message: "",
 };
 
@@ -103,7 +103,8 @@ function ContactFormBody({
       firstName: form.firstName.trim(),
       businessName: form.businessName.trim(),
       email: form.email.trim(),
-      service: form.service.trim(),
+      service: service.trim(),
+      phone: form.phone.trim(),
       message: form.message.trim(),
     };
 
@@ -231,6 +232,24 @@ function ContactFormBody({
           />
         </div>
         <div>
+          <label htmlFor="phone" className="mb-2 block text-sm font-semibold text-off-white">
+            Phone
+          </label>
+          <input
+            id="phone"
+            name="phone"
+            type="tel"
+            aria-invalid={fieldInvalid("phone")}
+            aria-describedby={fieldInvalid("phone") ? "form-error" : undefined}
+            autoComplete="tel"
+            maxLength={30}
+            placeholder="(555) 123-4567"
+            className="field"
+            value={form.phone}
+            onChange={update("phone")}
+          />
+        </div>
+        <div className="sm:col-span-2">
           <label htmlFor="service" className="mb-2 block text-sm font-semibold text-off-white">
             I&apos;m interested in
           </label>

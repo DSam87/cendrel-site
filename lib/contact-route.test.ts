@@ -16,6 +16,7 @@ const validPayload: ContactPayload = {
   firstName: "Alex",
   businessName: "Maple Street Café",
   email: "alex@maplestreet.com",
+  phone: "(555) 123-4567",
   service: "Local SEO",
   message: "Help us rank locally.",
 };
@@ -110,6 +111,40 @@ test("sends a plain-text email with server-controlled from/to, customer replyTo,
   assert.match(received.text as string, new RegExp(validPayload.email));
   assert.match(received.text as string, new RegExp(validPayload.firstName));
   assert.match(received.text as string, new RegExp(validPayload.businessName));
+
+  // All six contact fields are transmitted with their labels.
+  for (const label of ["First name:", "Business name:", "Email:", "Phone:", "Service:", "Message:"]) {
+    assert.match(received.text as string, new RegExp(label));
+  }
+
+  // Present optional values render through.
+  assert.match(received.text as string, /Phone:\n\(555\) \d{3}-\d{4}/);
+  assert.match(received.text as string, new RegExp(validPayload.service));
+  assert.match(received.text as string, new RegExp(validPayload.message));
+});
+
+test("renders empty optional fields as 'Not provided' in the email", async () => {
+  let phoneless: CreateEmailOptions | undefined;
+  await processContactSubmission({
+    body: { ...validPayload, phone: "", service: "" },
+    config,
+    resend: {
+      emails: {
+        send: async (options) => {
+          phoneless = options;
+          return { data: { id: "email_2" }, error: null, headers: null };
+        },
+      },
+    },
+  });
+
+  assert.ok(phoneless?.text);
+  assert.match(phoneless.text as string, /Phone:\nNot provided/);
+  assert.match(phoneless.text as string, /Service:\nNot provided/);
+  // Required fields are still present when an optional value is empty.
+  assert.match(phoneless.text as string, new RegExp(validPayload.firstName));
+  assert.match(phoneless.text as string, new RegExp(validPayload.email));
+});
 
 test("uses a custom subject when provided", async () => {
   let received: CreateEmailOptions | undefined;
@@ -229,7 +264,7 @@ test("returns 502 when Resend returns an API error", async () => {
   assert.equal(result.ok, false);
   if (result.ok) return;
   assert.equal(result.status, 502);
-  assert.match(result.message, /Invalid API key/);
+  assert.match(result.message, /email service failed to send/i);
 });
 
 test("does not call Resend when the payload is invalid", async () => {
@@ -262,6 +297,4 @@ test("does not call Resend when configuration is missing", async () => {
     resend,
   });
   assert.equal(called, false);
-});
-
 });

@@ -12,6 +12,7 @@ const validPayload: ContactPayload = {
   businessName: "Maple Street Café",
   email: "alex@maplestreet.com",
   service: "Local SEO",
+  phone: "(555) 123-4567",
   message: "Help us rank locally.",
 };
 
@@ -37,6 +38,7 @@ test("trims required values and returns the trimmed copies", () => {
     businessName: "Maple",
     email: "alex@maplestreet.com",
     service: "Local SEO",
+    phone: "",
     message: "Help us rank locally.",
   });
 });
@@ -143,6 +145,7 @@ test("accepts omitted optional service and message", () => {
     businessName: validPayload.businessName,
     email: validPayload.email,
     service: "",
+    phone: "",
     message: "",
   });
 });
@@ -232,4 +235,59 @@ test("enforces message max length boundary (5000 ok, 5001 rejected)", () => {
   assert.equal(tooLong.ok, false);
   if (tooLong.ok) return;
   assert.ok(tooLong.errors.some((e) => e.field === "message"));
+});
+
+test("phone is optional and omitted values pass", () => {
+  const payload = { ...validPayload };
+  delete (payload as { phone?: string }).phone;
+  const result = validateContact(payload);
+  assert.equal(result.ok, true);
+});
+
+test("phone accepts a valid domestic US format", () => {
+  const result = validateContact({ ...validPayload, phone: "(555) 123-4567" });
+  assert.equal(result.ok, true);
+});
+
+test("phone accepts a valid international format with a plus sign", () => {
+  const result = validateContact({ ...validPayload, phone: "+44 20 7946 0958" });
+  assert.equal(result.ok, true);
+});
+
+test("phone accepts a digits-only number with at least 7 digits", () => {
+  const result = validateContact({ ...validPayload, phone: "5551234567" });
+  assert.equal(result.ok, true);
+});
+
+test("phone rejects a digits-only number with fewer than 7 digits", () => {
+  const result = validateContact({ ...validPayload, phone: "555123" });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.match(result.errors[0].message, /phone/i);
+});
+
+test("phone rejects a malformed number", () => {
+  const result = validateContact({ ...validPayload, phone: "abc-def-ghij" });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.match(result.errors[0].message, /phone/i);
+});
+
+test("phone rejects values longer than 30 characters", () => {
+  const result = validateContact({ ...validPayload, phone: "1".repeat(31) });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.match(result.errors[0].message, /phone/i);
+});
+
+test("phone rejects non-string values", () => {
+  const result = validateContact({ ...validPayload, phone: 12345 as unknown as string });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.match(result.errors[0].message, /phone/i);
+});
+
+test("phone trims whitespace before validating", () => {
+  const result = validateContact({ ...validPayload, phone: "  (555) 123-4567  " });
+  assert.equal(result.ok, true);
 });

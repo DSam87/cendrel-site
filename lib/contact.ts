@@ -26,6 +26,7 @@ export interface ContactPayload {
   businessName: string;
   email: string;
   service: string;
+  phone: string;
   message: string;
 }
 
@@ -47,6 +48,7 @@ const MAX_LENGTHS: Record<`${keyof ContactPayload}`, number> = {
   email: 254,
   service: 0, // validated against the option list instead of a length cap
   message: 5000,
+  phone: 30,
 };
 
 /** Required fields that must be non-empty after trimming. */
@@ -55,11 +57,18 @@ const REQUIRED_FIELDS: (keyof ContactPayload)[] = ["firstName", "businessName", 
 /** Reasonable, browser-independent email format check. */
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// Accepts common domestic and international phone numbers: an optional leading
+// "+", digits, and common separators (space, dash, parentheses, dot). Requires
+// at least 7 digits so clearly invalid values are rejected, and does not
+// enforce any single country's format.
+const PHONE_RE = /^(?=(?:\D*\d){7,}\D*)[0-9+\s().\-]+$/;
+
 const FIELD_LABELS: Record<keyof ContactPayload, string> = {
   firstName: "First name",
   businessName: "Business name",
   email: "Email",
   service: "Service",
+  phone: "Phone",
   message: "Message",
 };
 
@@ -110,8 +119,10 @@ function requireString(
  * Returns normalized data on success, or a structured list of errors on
  * failure. Required fields (firstName, businessName, email) must be present,
  * non-empty after trimming, correctly typed, and within their max length.
- * Optional fields (service, message) may be omitted or empty; when provided,
- * service must match a known option and message must be within its length cap.
+ * Optional fields (service, phone, message) may be omitted or empty; when
+ * provided, service must match a known option, phone must be a valid domestic
+ * or international number within its length cap, and message must be within its
+ * length cap.
  */
 export function validateContact(input: unknown): ValidationResult {
   const errors: ContactValidationError[] = [];
@@ -161,6 +172,28 @@ export function validateContact(input: unknown): ValidationResult {
     errors.push({ field: "message", message: `${FIELD_LABELS["message"]} must be text.` });
   }
 
+  // Optional phone: allowed to be empty/omitted; when present it is trimmed and
+  // validated against common domestic and international formats.
+  let phone = "";
+  if (typeof input.phone === "string") {
+    const trimmed = input.phone.trim();
+    if (trimmed.length > MAX_LENGTHS.phone) {
+      errors.push({
+        field: "phone",
+        message: `Phone must be ${MAX_LENGTHS.phone} characters or fewer.`,
+      });
+    }
+    if (trimmed.length > 0 && !PHONE_RE.test(trimmed)) {
+      errors.push({
+        field: "phone",
+        message: "Please enter a valid phone number.",
+      });
+    }
+    phone = trimmed;
+  } else if (input.phone !== undefined) {
+    errors.push({ field: "phone", message: `${FIELD_LABELS["phone"]} must be text.` });
+  }
+
   // Only check format when a non-empty email was supplied.
   if (email !== "" && !EMAIL_RE.test(email)) {
     errors.push({ field: "email", message: "Please enter a valid email address." });
@@ -172,7 +205,7 @@ export function validateContact(input: unknown): ValidationResult {
 
   return {
     ok: true,
-    data: { firstName, businessName, email, service, message },
+    data: { firstName, businessName, email, service, phone, message },
   };
 }
 
