@@ -18,7 +18,6 @@ const validPayload: ContactPayload = {
   firstName: "Alex",
   businessName: "Maple Street Café",
   email: "alex@maplestreet.com",
-  phone: "(555) 123-4567",
   service: "Local SEO",
   message: "Help us rank locally.",
 };
@@ -99,7 +98,7 @@ test("sends a plain-text email with server-controlled from/to, customer replyTo,
   };
 
   const result = await processContactSubmission({
-    body: validPayload,
+    body: { ...validPayload, phone: "(555) 123-4567" },
     config,
     resend,
     turnstileVerifier: passingVerifier(),
@@ -116,32 +115,25 @@ test("sends a plain-text email with server-controlled from/to, customer replyTo,
   // Reply-To is the validated customer email.
   assert.equal(received.replyTo, validPayload.email);
 
-  // Text body contains the customer details.
-  assert.ok(received.text, "expected a text body");
-  assert.match(received.text as string, new RegExp(validPayload.email));
-  assert.match(received.text as string, new RegExp(validPayload.firstName));
-  assert.match(received.text as string, new RegExp(validPayload.businessName));
-
-  // All six contact fields are transmitted with their labels.
-  for (const label of ["First name:", "Business name:", "Email:", "Phone:", "Service:", "Message:"]) {
-    assert.match(received.text as string, new RegExp(label));
-  }
-
-  // Present optional values render through.
-  assert.match(received.text as string, /Phone:\n\(555\) \d{3}-\d{4}/);
-  assert.match(received.text as string, new RegExp(validPayload.service));
-  assert.match(received.text as string, new RegExp(validPayload.message));
+  assert.equal(received.text, [
+    "New contact form submission",
+    `First name:\n${validPayload.firstName}`,
+    `Business name:\n${validPayload.businessName}`,
+    `Email:\n${validPayload.email}`,
+    `Service:\n${validPayload.service}`,
+    `Message:\n${validPayload.message}`,
+  ].join("\n\n"));
 });
 
 test("renders empty optional fields as 'Not provided' in the email", async () => {
-  let phoneless: CreateEmailOptions | undefined;
+  let received: CreateEmailOptions | undefined;
   await processContactSubmission({
-    body: { ...validPayload, phone: "", service: "" },
+    body: { ...validPayload, service: "", message: "" },
     config,
     resend: {
       emails: {
         send: async (options) => {
-          phoneless = options;
+          received = options;
           return { data: { id: "email_2" }, error: null, headers: null };
         },
       },
@@ -149,12 +141,12 @@ test("renders empty optional fields as 'Not provided' in the email", async () =>
     turnstileVerifier: passingVerifier(),
   });
 
-  assert.ok(phoneless?.text);
-  assert.match(phoneless.text as string, /Phone:\nNot provided/);
-  assert.match(phoneless.text as string, /Service:\nNot provided/);
+  assert.ok(received?.text);
+  assert.match(received.text, /Service:\nNot provided/);
+  assert.match(received.text, /Message:\nNot provided/);
   // Required fields are still present when an optional value is empty.
-  assert.match(phoneless.text as string, new RegExp(validPayload.firstName));
-  assert.match(phoneless.text as string, new RegExp(validPayload.email));
+  assert.match(received.text, new RegExp(validPayload.firstName));
+  assert.match(received.text, new RegExp(validPayload.email));
 });
 
 test("uses a custom subject when provided", async () => {

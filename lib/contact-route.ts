@@ -80,14 +80,11 @@ export interface ContactSubmissionInput {
 
 /** Render the validated payload as a plain-text email body. */
 function buildContactEmailText(data: ContactPayload): string {
-  // All six contact fields are always included. Optional fields (service,
-  // phone, message) render as "Not provided" when empty so the notification
-  // always shows every field.
+  // Empty service and message fields render as "Not provided".
   const sections: string[] = [
     `First name:\n${data.firstName.trim() || "Not provided"}`,
     `Business name:\n${data.businessName.trim() || "Not provided"}`,
     `Email:\n${data.email.trim() || "Not provided"}`,
-    `Phone:\n${data.phone.trim() || "Not provided"}`,
     `Service:\n${data.service.trim() || "Not provided"}`,
     `Message:\n${data.message.trim() || "Not provided"}`,
   ];
