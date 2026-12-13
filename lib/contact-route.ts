@@ -11,6 +11,8 @@ import { validateContact } from "./contact.ts";
 import type { ContactPayload } from "./contact.ts";
 import { Resend } from "resend";
 import type { CreateEmailOptions, CreateEmailResponse } from "resend";
+import { verifyTurnstileToken } from "./turnstile.ts";
+import type { TurnstileVerifier, TurnstileVerificationResult } from "./turnstile.ts";
 
 /** Hard cap on the request body size: 32 KiB. */
 export const MAX_BODY_BYTES = 32 * 1024;
@@ -28,6 +30,24 @@ export interface ContactSubmissionConfig {
   to: string;
   /** Optional subject override; defaults to {@link CONTACT_SUBJECT}. */
   subject?: string;
+  /**
+   * Turnstile secret key (from TURNSTILE_SECRET_KEY). When present, the bot
+   * check in the body is verified against Cloudflare before the email is sent.
+   * Kept out of responses.
+   */
+  turnstileSecretKey?: string;
+}
+
+/** Runtime context for the Turnstile bot check. */
+export interface TurnstileContext {
+  /** Expected action value (production checks). */
+  action?: string;
+  /** Allowed hostnames (production checks). */
+  allowedHostnames?: string[];
+  /** Whether this is a production deployment (enforces action/hostname). */
+  isProduction?: boolean;
+  /** Optional site key (used for test-credential detection). */
+  siteKey?: string;
 }
 
 /**
@@ -55,6 +75,16 @@ export interface ContactSubmissionInput {
    * `config.apiKey`. Tests pass a fake to avoid network calls.
    */
   resend?: ContactResendClient;
+  /**
+   * Runtime context for the Turnstile bot check. When `config.turnstileSecretKey`
+   * is set, the token in the body is verified before the email is sent.
+   */
+  turnstile?: TurnstileContext;
+  /**
+   * Injectable verifier. Defaults to {@link verifyTurnstileToken}. Tests pass a
+   * fake to avoid network calls.
+   */
+  turnstileVerifier?: TurnstileVerifier;
 }
 
 /** Render the validated payload as a plain-text email body. */
@@ -79,7 +109,7 @@ function buildContactEmailText(data: ContactPayload): string {
  *
  * Returns a structured result carrying the HTTP status code the route should
  * respond with. Status mapping:
- *   - 400: payload failed validation
+ *   - 400: payload failed validation or the bot check failed
  *   - 500: provider configuration is missing (env vars)
  *   - 502: Resend failed (network error or provider API rejection)
  *   - 200: email accepted by Resend (id returned)
@@ -106,17 +136,60 @@ export async function processContactSubmission(
   const data: ContactPayload = validation.data;
 
   // 2. Ensure provider configuration is present before touching Resend.
-  if (!config.apiKey || !config.from || !config.to) {
+  //    The Turnstile secret key is mandatory: without it, Resend must never be
+  //    called, so a missing or blank key fails closed with a 500.
+  if (
+    !config.apiKey ||
+    !config.from ||
+    !config.to ||
+    !config.turnstileSecretKey?.trim()
+  ) {
     return {
       ok: false,
       status: 500,
       message: "Contact email is not configured. Please try again later.",
     };
   }
+  const turnstileSecretKey = config.turnstileSecretKey as string;
+
+  // 3. Verify the Turnstile bot check. The secret key is mandatory (checked
+  //    above), so verification always runs before Resend. The token lives in
+  //    the body as `turnstileToken` and is never a contact field.
+  const turnstileToken =
+    typeof (body as { turnstileToken?: unknown })?.turnstileToken === "string"
+      ? ((body as { turnstileToken?: string }).turnstileToken as string)
+      : "";
+  const verifier = input.turnstileVerifier ?? verifyTurnstileToken;
+  let turnstileResult: TurnstileVerificationResult;
+  try {
+    turnstileResult = await verifier({
+      token: turnstileToken,
+      secretKey: turnstileSecretKey,
+      action: input.turnstile?.action ?? "",
+      allowedHostnames: input.turnstile?.allowedHostnames ?? [],
+      isProduction: input.turnstile?.isProduction ?? false,
+      siteKey: input.turnstile?.siteKey,
+    });
+  } catch {
+    // A thrown verification error is an unexpected server-side failure. Fail
+    // closed: never reach Resend on a verification error.
+    return {
+      ok: false,
+      status: 500,
+      message: "The contact form could not be verified. Please try again later.",
+    };
+  }
+  if (!turnstileResult.ok) {
+    return {
+      ok: false,
+      status: turnstileResult.status,
+      message: turnstileResult.message,
+    };
+  }
 
   const subject = config.subject || CONTACT_SUBJECT;
 
-  // 3. Build the Resend client (injectable for tests) and send.
+  // 4. Build the Resend client (injectable for tests) and send.
   const resend: ContactResendClient = input.resend ?? new Resend(config.apiKey);
 
   const emailOptions: CreateEmailOptions = {

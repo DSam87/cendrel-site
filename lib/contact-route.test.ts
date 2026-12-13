@@ -11,6 +11,8 @@ import { MAX_BODY_BYTES, CONTACT_SUBJECT, processContactSubmission } from "./con
 import type { ContactPayload } from "./contact.ts";
 import type { ContactResendClient } from "./contact-route.ts";
 import type { CreateEmailOptions } from "resend";
+import type { TurnstileVerifier } from "./turnstile.ts";
+import type { TurnstileVerificationResult } from "./turnstile.ts";
 
 const validPayload: ContactPayload = {
   firstName: "Alex",
@@ -25,6 +27,7 @@ const config = {
   apiKey: "re_test_fake",
   from: "hello@getcendrel.com",
   to: "sam@getcendrel.com",
+  turnstileSecretKey: "re_test_secret",
 };
 
 /** Build a fake Resend client that resolves with a successful send. */
@@ -64,6 +67,11 @@ function apiErrorResend(message = "Invalid API key"): ContactResendClient {
   };
 }
 
+/** Build a fake Turnstile verifier that always passes (ok: true). */
+function passingVerifier(): TurnstileVerifier {
+  return async () => ({ ok: true, status: 200, message: "ok" });
+}
+
 test("exposes the 32 KiB body limit and fixed subject constants", () => {
   assert.equal(MAX_BODY_BYTES, 32 * 1024);
   assert.equal(CONTACT_SUBJECT, "New Cendrel Consultation Request");
@@ -74,6 +82,7 @@ test("returns 200 with an email id for a valid payload", async () => {
     body: validPayload,
     config,
     resend: okResend("email_abc"),
+    turnstileVerifier: passingVerifier(),
   });
   assert.deepEqual(result, { ok: true, id: "email_abc" });
 });
@@ -93,6 +102,7 @@ test("sends a plain-text email with server-controlled from/to, customer replyTo,
     body: validPayload,
     config,
     resend,
+    turnstileVerifier: passingVerifier(),
   });
 
   assert.equal(result.ok, true);
@@ -136,6 +146,7 @@ test("renders empty optional fields as 'Not provided' in the email", async () =>
         },
       },
     },
+    turnstileVerifier: passingVerifier(),
   });
 
   assert.ok(phoneless?.text);
@@ -161,6 +172,7 @@ test("uses a custom subject when provided", async () => {
     body: validPayload,
     config: { ...config, subject: "Custom Subject" },
     resend,
+    turnstileVerifier: passingVerifier(),
   });
 
   assert.equal(received?.subject, "Custom Subject");
@@ -248,6 +260,7 @@ test("returns 502 when Resend throws (provider failure)", async () => {
     body: validPayload,
     config,
     resend: throwingResend(),
+    turnstileVerifier: passingVerifier(),
   });
   assert.equal(result.ok, false);
   if (result.ok) return;
@@ -260,6 +273,7 @@ test("returns 502 when Resend returns an API error", async () => {
     body: validPayload,
     config,
     resend: apiErrorResend("Invalid API key"),
+    turnstileVerifier: passingVerifier(),
   });
   assert.equal(result.ok, false);
   if (result.ok) return;
@@ -296,5 +310,226 @@ test("does not call Resend when configuration is missing", async () => {
     config: { apiKey: "", from: config.from, to: config.to },
     resend,
   });
+  assert.equal(called, false);
+});
+
+/** Build a fake Turnstile verifier returning a fixed result. */
+function staticVerifier(result: TurnstileVerificationResult): TurnstileVerifier {
+  return async () => result;
+}
+
+test("verifies the bot check before Resend and sends when it passes", async () => {
+  let called = false;
+  const resend: ContactResendClient = {
+    emails: {
+      send: async () => {
+        called = true;
+        return { data: { id: "email_ok" }, error: null, headers: null };
+      },
+    },
+  };
+  const result = await processContactSubmission({
+    body: { ...validPayload, turnstileToken: "token_abc" },
+    config: { ...config, turnstileSecretKey: "re_test_secret" },
+    resend,
+    turnstileVerifier: staticVerifier({
+      ok: true,
+      status: 200,
+      message: "ok",
+    }),
+  });
+  assert.deepEqual(result, { ok: true, id: "email_ok" });
+  assert.equal(called, true, "Resend should be called after a passing check");
+});
+
+test("returns 400 and does not call Resend when the bot check fails", async () => {
+  let called = false;
+  const resend: ContactResendClient = {
+    emails: {
+      send: async () => {
+        called = true;
+        return { data: { id: "x" }, error: null, headers: null };
+      },
+    },
+  };
+  const result = await processContactSubmission({
+    body: { ...validPayload, turnstileToken: "token_bad" },
+    config: { ...config, turnstileSecretKey: "re_test_secret" },
+    resend,
+    turnstileVerifier: staticVerifier({
+      ok: false,
+      reason: "invalid_token",
+      status: 400,
+      message: "The bot-check token was invalid. Try again.",
+    }),
+  });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.equal(result.status, 400);
+  assert.match(result.message, /bot-check token was invalid/);
+  assert.equal(called, false, "Resend must not be called after a failed check");
+});
+
+test("returns 500 and does not call Resend when the check reports a config error", async () => {
+  let called = false;
+  const resend: ContactResendClient = {
+    emails: {
+      send: async () => {
+        called = true;
+        return { data: { id: "x" }, error: null, headers: null };
+      },
+    },
+  };
+  const result = await processContactSubmission({
+    body: { ...validPayload, turnstileToken: "token_abc" },
+    config: { ...config, turnstileSecretKey: "re_test_secret" },
+    resend,
+    turnstileVerifier: staticVerifier({
+      ok: false,
+      reason: "config_missing",
+      status: 500,
+      message: "The contact form is not configured. Try later.",
+    }),
+  });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.equal(result.status, 500);
+  assert.equal(called, false);
+});
+
+test("still returns 500 for missing provider config even when a secret key is set", async () => {
+  let called = false;
+  const resend: ContactResendClient = {
+    emails: {
+      send: async () => {
+        called = true;
+        return { data: { id: "x" }, error: null, headers: null };
+      },
+    },
+  };
+  // A passing verifier must not be reached: missing config short-circuits first.
+  const result = await processContactSubmission({
+    body: { ...validPayload, turnstileToken: "token_abc" },
+    config: { apiKey: "", from: config.from, to: config.to, turnstileSecretKey: "re_test_secret" },
+    resend,
+    turnstileVerifier: staticVerifier({ ok: true, status: 200, message: "ok" }),
+  });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.equal(result.status, 500);
+  assert.equal(called, false, "verification must not run before config is confirmed");
+});
+
+test("returns 500 and does not call Resend when the Turnstile secret key is missing", async () => {
+  let called = false;
+  const resend: ContactResendClient = {
+    emails: {
+      send: async () => {
+        called = true;
+        return { data: { id: "email_legacy" }, error: null, headers: null };
+      },
+    },
+  };
+  const result = await processContactSubmission({
+    body: validPayload,
+    config: { ...config, turnstileSecretKey: undefined },
+    resend,
+  });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.equal(result.status, 500);
+  assert.match(result.message, /not configured/);
+  assert.equal(called, false, "Resend must not be called without a secret key");
+});
+
+test("returns 500 when the Turnstile secret key is blank or whitespace-only", async () => {
+  for (const blank of ["", "   ", "\t"]) {
+    const result = await processContactSubmission({
+      body: validPayload,
+      config: { ...config, turnstileSecretKey: blank },
+      resend: okResend(),
+    });
+    assert.equal(result.ok, false);
+    if (result.ok) return;
+    assert.equal(result.status, 500);
+    assert.match(result.message, /not configured/);
+  }
+});
+
+test("never calls Resend when the verifier throws", async () => {
+  let called = false;
+  const resend: ContactResendClient = {
+    emails: {
+      send: async () => {
+        called = true;
+        return { data: { id: "email_1" }, error: null, headers: null };
+      },
+    },
+  };
+  const result = await processContactSubmission({
+    body: { ...validPayload, turnstileToken: "token_abc" },
+    config: { ...config, turnstileSecretKey: "re_test_secret" },
+    resend,
+    turnstileVerifier: async () => {
+      throw new Error("siteverify unreachable");
+    },
+  });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.equal(result.status, 500);
+  assert.equal(called, false, "Resend must not be called when verification throws");
+});
+
+test("passes the body token, secret key, and runtime context to the verifier", async () => {
+  let captured: Parameters<TurnstileVerifier>[0] | undefined;
+  const result = await processContactSubmission({
+    body: { ...validPayload, turnstileToken: "token_123" },
+    config: { ...config, turnstileSecretKey: "re_test_secret" },
+    resend: okResend(),
+    turnstileVerifier: async (input) => {
+      captured = input;
+      return { ok: true, status: 200, message: "ok" };
+    },
+    turnstile: {
+      action: "contact",
+      allowedHostnames: ["getcendrel.com"],
+      isProduction: true,
+      siteKey: "site_test",
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.ok(captured, "verifier should have been called");
+  assert.equal(captured?.token, "token_123");
+  assert.equal(captured?.secretKey, "re_test_secret");
+  assert.equal(captured?.action, "contact");
+  assert.deepEqual(captured?.allowedHostnames, ["getcendrel.com"]);
+  assert.equal(captured?.isProduction, true);
+  assert.equal(captured?.siteKey, "site_test");
+});
+
+test("treats a missing body token as a failed check (400)", async () => {
+  let called = false;
+  const resend: ContactResendClient = {
+    emails: {
+      send: async () => {
+        called = true;
+        return { data: { id: "x" }, error: null, headers: null };
+      },
+    },
+  };
+  const result = await processContactSubmission({
+    body: validPayload,
+    config: { ...config, turnstileSecretKey: "re_test_secret" },
+    resend,
+    turnstileVerifier: staticVerifier({
+      ok: false,
+      reason: "missing_token",
+      status: 400,
+      message: "No bot-check token was provided.",
+    }),
+  });
+  assert.equal(result.ok, false);
+  if (result.ok) return;
+  assert.equal(result.status, 400);
   assert.equal(called, false);
 });
