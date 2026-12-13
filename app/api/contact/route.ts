@@ -74,13 +74,19 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: "Request body must be valid JSON." }, { status: 400 });
   }
 
-  // 4. Validate + send via the testable core.
+  // 4. Validate + send via the testable core, verifying the Turnstile bot check
+  //    first (fails closed on a missing/invalid token).
   const result = await processContactSubmission({
     body: parsedBody,
     config: {
       apiKey: process.env.RESEND_API_KEY ?? "",
       from: process.env.CONTACT_FROM_EMAIL ?? "",
       to: process.env.CONTACT_EMAIL ?? "",
+      turnstileSecretKey: process.env.TURNSTILE_SECRET_KEY ?? "",
+    },
+    turnstile: {
+      isProduction: process.env.NODE_ENV === "production",
+      siteKey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
     },
   });
 

@@ -491,8 +491,6 @@ test("passes the body token, secret key, and runtime context to the verifier", a
       return { ok: true, status: 200, message: "ok" };
     },
     turnstile: {
-      action: "contact",
-      allowedHostnames: ["getcendrel.com"],
       isProduction: true,
       siteKey: "site_test",
     },
@@ -501,8 +499,6 @@ test("passes the body token, secret key, and runtime context to the verifier", a
   assert.ok(captured, "verifier should have been called");
   assert.equal(captured?.token, "token_123");
   assert.equal(captured?.secretKey, "re_test_secret");
-  assert.equal(captured?.action, "contact");
-  assert.deepEqual(captured?.allowedHostnames, ["getcendrel.com"]);
   assert.equal(captured?.isProduction, true);
   assert.equal(captured?.siteKey, "site_test");
 });
@@ -532,4 +528,41 @@ test("treats a missing body token as a failed check (400)", async () => {
   if (result.ok) return;
   assert.equal(result.status, 400);
   assert.equal(called, false);
+});
+
+test("real verification gates Resend for rejected production submissions", async (t) => {
+  const valid = { success: true, action: "contact", hostname: "getcendrel.com", "error-codes": [] };
+  const cases = [
+    { name: "missing token", token: undefined, status: 400 },
+    { name: "wrong hostname", response: { ...valid, hostname: "untrusted.example" }, status: 400 },
+    { name: "missing hostname", response: { ...valid, hostname: undefined }, status: 400 },
+    { name: "wrong action", response: { ...valid, action: "signup" }, status: 400 },
+    { name: "missing action", response: { ...valid, action: undefined }, status: 400 },
+    { name: "expired or duplicate token", response: { success: false, "error-codes": ["timeout-or-duplicate"] }, status: 400 },
+    { name: "invalid secret", response: { success: false, "error-codes": ["invalid-input-secret"] }, status: 500 },
+    { name: "production test secret", secretKey: "3x0000000000000000000000000000000AA", status: 500 },
+    { name: "production test site key", siteKey: "3x00000000000000000000FF", status: 500 },
+    { name: "missing site key", siteKey: "", status: 500 },
+    { name: "malformed response", response: null, status: 502 },
+    { name: "transport failure", status: 502 },
+  ];
+
+  for (const scenario of cases) {
+    await t.test(scenario.name, async (t) => {
+      t.mock.method(globalThis, "fetch", async () => {
+        if (!("response" in scenario)) throw new Error("Siteverify unavailable");
+        return Response.json(scenario.response);
+      });
+      const send = t.mock.fn(okResend().emails.send);
+      const result = await processContactSubmission({
+        body: { ...validPayload, turnstileToken: "token" in scenario ? scenario.token : "challenge-token" },
+        config: { ...config, turnstileSecretKey: scenario.secretKey ?? config.turnstileSecretKey },
+        turnstile: { isProduction: true, siteKey: scenario.siteKey ?? "fake-production-sitekey" },
+        resend: { emails: { send } },
+      });
+      assert.ok(!result.ok);
+      assert.equal(result.status, scenario.status);
+      assert.equal(send.mock.callCount(), 0);
+    });
+  }
 });

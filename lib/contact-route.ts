@@ -31,22 +31,16 @@ export interface ContactSubmissionConfig {
   /** Optional subject override; defaults to {@link CONTACT_SUBJECT}. */
   subject?: string;
   /**
-   * Turnstile secret key (from TURNSTILE_SECRET_KEY). When present, the bot
-   * check in the body is verified against Cloudflare before the email is sent.
-   * Kept out of responses.
+   * Required server-side Turnstile secret (from TURNSTILE_SECRET_KEY).
    */
   turnstileSecretKey?: string;
 }
 
 /** Runtime context for the Turnstile bot check. */
 export interface TurnstileContext {
-  /** Expected action value (production checks). */
-  action?: string;
-  /** Allowed hostnames (production checks). */
-  allowedHostnames?: string[];
-  /** Whether this is a production deployment (enforces action/hostname). */
+  /** Whether this is a production deployment. */
   isProduction?: boolean;
-  /** Optional site key (used for test-credential detection). */
+  /** Public site key, required in production. */
   siteKey?: string;
 }
 
@@ -75,10 +69,7 @@ export interface ContactSubmissionInput {
    * `config.apiKey`. Tests pass a fake to avoid network calls.
    */
   resend?: ContactResendClient;
-  /**
-   * Runtime context for the Turnstile bot check. When `config.turnstileSecretKey`
-   * is set, the token in the body is verified before the email is sent.
-   */
+  /** Runtime context for the mandatory Turnstile check. */
   turnstile?: TurnstileContext;
   /**
    * Injectable verifier. Defaults to {@link verifyTurnstileToken}. Tests pass a
@@ -138,11 +129,12 @@ export async function processContactSubmission(
   // 2. Ensure provider configuration is present before touching Resend.
   //    The Turnstile secret key is mandatory: without it, Resend must never be
   //    called, so a missing or blank key fails closed with a 500.
+  const turnstileSecretKey = config.turnstileSecretKey?.trim();
   if (
     !config.apiKey ||
     !config.from ||
     !config.to ||
-    !config.turnstileSecretKey?.trim()
+    !turnstileSecretKey
   ) {
     return {
       ok: false,
@@ -150,24 +142,18 @@ export async function processContactSubmission(
       message: "Contact email is not configured. Please try again later.",
     };
   }
-  const turnstileSecretKey = config.turnstileSecretKey as string;
 
   // 3. Verify the Turnstile bot check. The secret key is mandatory (checked
   //    above), so verification always runs before Resend. The token lives in
   //    the body as `turnstileToken` and is never a contact field.
-  const turnstileToken =
-    typeof (body as { turnstileToken?: unknown })?.turnstileToken === "string"
-      ? ((body as { turnstileToken?: string }).turnstileToken as string)
-      : "";
+  const token = (body as { turnstileToken?: unknown }).turnstileToken;
   const verifier = input.turnstileVerifier ?? verifyTurnstileToken;
   let turnstileResult: TurnstileVerificationResult;
   try {
     turnstileResult = await verifier({
-      token: turnstileToken,
+      token: typeof token === "string" ? token : "",
       secretKey: turnstileSecretKey,
-      action: input.turnstile?.action ?? "",
-      allowedHostnames: input.turnstile?.allowedHostnames ?? [],
-      isProduction: input.turnstile?.isProduction ?? false,
+      isProduction: input.turnstile?.isProduction ?? process.env.NODE_ENV === "production",
       siteKey: input.turnstile?.siteKey,
     });
   } catch {

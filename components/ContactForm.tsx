@@ -1,10 +1,11 @@
 "use client";
 
-import { Suspense, useState } from "react";
+import { Suspense, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { site } from "@/lib/site";
 import { CONTACT_SERVICE_OPTIONS, validateContact } from "@/lib/contact";
 import type { ContactPayload } from "@/lib/contact";
+import { TurnstileWidget, type TurnstileHandle } from "./TurnstileWidget";
 import { ArrowRight, Check, Mail } from "./icons";
 
 // Maps the `service` query parameter emitted by the pricing CTAs to the
@@ -14,6 +15,8 @@ const SERVICE_BY_PARAM: Record<string, string> = {
   website: "Web Development",
   maintenance: "Website Maintenance",
 };
+
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim();
 
 type FormState = {
   firstName: string;
@@ -79,6 +82,9 @@ function ContactFormBody({
   // Track which fields are invalid so `aria-invalid` and the error region are
   // associated per-field rather than applied to every field at once.
   const [fieldErrors, setFieldErrors] = useState<Record<string, boolean>>({});
+  const turnstileRef = useRef<TurnstileHandle>(null);
+  const [challengeReady, setChallengeReady] = useState(false);
+  const submitting = useRef(false);
 
   const update = (key: keyof FormState) => (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
@@ -93,11 +99,11 @@ function ContactFormBody({
     });
   };
 
-  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     // Guard against a second submission while a request is already in flight.
-    if (status === "loading") return;
+    if (submitting.current) return;
 
     const payload: ContactPayload = {
       firstName: form.firstName.trim(),
@@ -117,33 +123,50 @@ function ContactFormBody({
       return;
     }
 
+    setFieldErrors({});
+    const challenge = turnstileRef.current;
+    const turnstileToken = challenge?.getToken();
+    if (!turnstileToken) {
+      setError(
+        TURNSTILE_SITE_KEY
+          ? "Complete the security check before sending your request."
+          : "The contact form is unavailable. Please try again later.",
+      );
+      return;
+    }
+
+    submitting.current = true;
     setStatus("loading");
     setError(null);
-    setFieldErrors({});
 
-    fetch("/api/contact", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(validation.data),
-    })
-      .then(async (response) => {
-        const data = await response.json().catch(() => null);
-        if (response.ok) {
-          setStatus("success");
-          setForm(initial);
-          return;
-        }
-        // Backend validation (400), provider (502) or config (500) failures.
-        const message =
-          (data && typeof data.error === "string" && data.error) ||
-          "Something went wrong. Please try again in a moment.";
-        setError(message);
-        setStatus("idle");
-      })
-      .catch(() => {
-        setError("Unable to reach our servers. Please check your connection and try again.");
-        setStatus("idle");
+    try {
+      const response = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...validation.data, turnstileToken }),
       });
+
+      const data = await response.json().catch(() => null);
+      if (response.ok) {
+        setStatus("success");
+        setForm(initial);
+        setChallengeReady(false);
+        return;
+      }
+      // Backend validation (400), provider (502) or config (500) failures.
+      const message =
+        (data && typeof data.error === "string" && data.error) ||
+        "Something went wrong. Please try again in a moment.";
+      setError(message);
+      setStatus("idle");
+      challenge?.reset();
+    } catch {
+      setError("Unable to reach our servers. Please check your connection and try again.");
+      setStatus("idle");
+      challenge?.reset();
+    } finally {
+      submitting.current = false;
+    }
   };
 
   const fieldInvalid = (key: keyof FormState) => fieldErrors[key] === true;
@@ -282,6 +305,21 @@ function ContactFormBody({
         </div>
       </div>
 
+      {TURNSTILE_SITE_KEY ? (
+        <div className="mt-6 space-y-2">
+          <TurnstileWidget
+            siteKey={TURNSTILE_SITE_KEY}
+            action="contact"
+            onReadyChange={setChallengeReady}
+            handleRef={turnstileRef}
+          />
+        </div>
+      ) : (
+        <p role="alert" className="mt-6 text-sm font-medium text-red-400">
+          The contact form is unavailable. Please try again later.
+        </p>
+      )}
+
       {error && (
         <p
           id="form-error"
@@ -294,7 +332,7 @@ function ContactFormBody({
 
       <button
         type="submit"
-        disabled={status === "loading"}
+        disabled={status === "loading" || !challengeReady}
         className="btn btn-primary mt-7 w-full justify-center sm:w-auto disabled:opacity-60"
       >
         <Mail className="h-4.5 w-4.5" />
